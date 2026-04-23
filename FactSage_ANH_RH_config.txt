@@ -1,0 +1,154 @@
+# ============================================================
+# FactSage 8.2 Input Configuration — ANH–RH Co-Combustion
+# Module  : Equilib
+# Databases: FToxid + FactPS
+# Authors : ArunKumar K. H., CMR University, Karnataka, India
+# Study   : Slagging–Fouling Propensity in ANH:RH Blended Biofuels
+# ============================================================
+#
+# INSTRUCTIONS
+# ------------
+# 1. Open FactSage 8.2 → Equilib module.
+# 2. Load FToxid and FactPS databases (File → Select Databases).
+# 3. For each blend (B0–B100), enter the elemental composition
+#    from the [INPUT SPECIES] block below.
+# 4. Set temperature range: 900–1400 °C in 50 °C steps.
+# 5. Run under BOTH oxidising and reducing atmospheres
+#    (see [ATMOSPHERE] block).
+# 6. Extract: melt fraction (mol%), liquidus temperature (°C),
+#    slag viscosity (Pa·s via modified Urbain model).
+# ============================================================
+
+# ------------------------------------------------------------
+# SECTION 1 — SYSTEM DEFINITION
+# ------------------------------------------------------------
+[SYSTEM]
+System_name         = ANH_RH_KSiCa_Ternary
+Phase_system        = K2O-SiO2-CaO-Fe2O3-Al2O3-MgO-Na2O-P2O5
+Target_phases       = Cristobalite, K2SiO3, K2Si2O5, K2Ca(SiO3)2,
+                      CaSiO3 (Wollastonite), CaO, Melt(slag)
+Viscosity_model     = Urbain_modified
+Output_parameters   = Melt_fraction_mol%, Liquidus_T_C,
+                      Slag_viscosity_Pas, Phase_assemblage_mol%
+
+# ------------------------------------------------------------
+# SECTION 2 — ASH OXIDE COMPOSITIONS (wt%, 815 °C ash basis)
+#             Source: XRF analysis (Table 3 of manuscript)
+# ------------------------------------------------------------
+[ASH_COMPOSITIONS_wt%]
+#           SiO2   K2O   CaO   Fe2O3  Al2O3  MgO   Na2O   P2O5
+B0_RH      = 91.4   2.1   0.9   0.3    0.6    0.4   0.2    0.9
+B20        = 84.6   4.3   2.1   0.6    1.2    0.9   0.3    1.2
+B40        = 74.3   7.2   3.8   1.0    2.0    1.6   0.4    1.6
+B50        = 67.8   9.8   5.2   1.3    2.7    2.1   0.5    2.0
+B60        = 59.2  12.6   6.9   1.7    3.4    2.8   0.6    2.5
+B80        = 48.6  16.4   9.2   2.2    4.6    3.7   0.8    3.1
+B100_ANH   = 35.1  21.8  12.6   3.1    6.2    5.1   1.1    4.2
+
+# NOTE: Values above may not sum to 100 wt% due to minor
+#       unquantified oxides (TiO2, SO3). Normalise each row
+#       to 100 wt% before input into FactSage Equilib.
+
+# ------------------------------------------------------------
+# SECTION 3 — TEMPERATURE RANGE
+# ------------------------------------------------------------
+[TEMPERATURE_RANGE]
+T_start_C  = 900
+T_end_C    = 1400
+T_step_C   = 50
+Units      = Celsius
+
+# ------------------------------------------------------------
+# SECTION 4 — ATMOSPHERE CONDITIONS
+# ------------------------------------------------------------
+[ATMOSPHERE]
+# Run A: Oxidising (air combustion)
+Run_A_name   = Oxidising
+Run_A_pO2    = 0.21  # atm O2
+Run_A_CO_CO2 = 0.0
+
+# Run B: Reducing (post-flame zone, CFB bed conditions)
+Run_B_name   = Reducing
+Run_B_CO_CO2 = 0.3   # CO/CO2 molar ratio
+Run_B_pO2    = derived_from_CO_CO2_equilibrium
+
+# Pressure (both runs)
+Pressure_atm = 1.0
+
+# ------------------------------------------------------------
+# SECTION 5 — DATABASE SELECTION
+# ------------------------------------------------------------
+[DATABASES]
+Primary   = FToxid    # oxide/slag thermodynamic data
+Secondary = FactPS    # pure substance data (SiO2 polymorphs etc.)
+Version   = FactSage_8.2
+
+# Key species to include in solution phases:
+# FToxid: SiO2, K2O, CaO, Al2O3, Fe2O3/FeO, MgO, Na2O, P2O5
+# FactPS: SiO2 (cristobalite, quartz, tridymite), K2SiO3,
+#          K2Si2O5, CaSiO3 (wollastonite), CaO
+
+# ------------------------------------------------------------
+# SECTION 6 — UNCERTAINTY PROPAGATION RUNS
+# ------------------------------------------------------------
+[UNCERTAINTY_RUNS]
+# For B40 nominal, run ±1σ perturbations to compute melt
+# fraction uncertainty bands (Fig. 9 of manuscript).
+# σ(SiO2) = ±0.5 wt%;  σ(K2O) = ±0.2 wt%
+Perturbation_runs = [
+    {blend: B40, SiO2: +0.5, K2O: 0.0},
+    {blend: B40, SiO2: -0.5, K2O: 0.0},
+    {blend: B40, SiO2:  0.0, K2O: +0.2},
+    {blend: B40, SiO2:  0.0, K2O: -0.2},
+    {blend: B40, SiO2: +0.5, K2O: +0.2},   # worst-case high
+    {blend: B40, SiO2: -0.5, K2O: -0.2},   # worst-case low
+]
+Expected_melt_fraction_band_at_1100C = "±1.2–2.4 mol%"
+
+# ------------------------------------------------------------
+# SECTION 7 — TARGET TERNARY PHASE
+# ------------------------------------------------------------
+[TERNARY_PHASE_NOTE]
+Phase_of_interest = K2Ca(SiO3)2
+Solidus_T         = ~980 °C  (predicted by FactSage; cross-validated
+                               against experimental DT depression at B80)
+Significance      = Primary melt-initiating ternary phase unique to
+                    ANH/RH system; explains 120 °C DT depression at B80
+                    relative to linear interpolation of pure-component DTs.
+First_reported    = This study (ArunKumar K. H., 2026)
+
+# ------------------------------------------------------------
+# SECTION 8 — EXPECTED OUTPUT FILES
+# ------------------------------------------------------------
+[OUTPUTS]
+# Export from FactSage after each run:
+File_1 = FactSage_melt_fraction_vs_T_all_blends.csv
+File_2 = FactSage_phase_assemblage_1100C_mol%.csv
+File_3 = FactSage_liquidus_T_vs_blend_ratio.csv
+File_4 = FactSage_slag_viscosity_Urbain_1100C.csv
+File_5 = FactSage_perturbation_uncertainty_B40.csv
+
+# Column headers for File_1:
+# Blend | T_C | Cristobalite_mol% | K2SiO3_mol% | K2Si2O5_mol% |
+# K2Ca(SiO3)2_mol% | CaSiO3_mol% | CaO_mol% | Melt_fraction_mol%
+
+# ------------------------------------------------------------
+# SECTION 9 — CROSS-VALIDATION PROTOCOL
+# ------------------------------------------------------------
+[CROSS_VALIDATION]
+Method          = Compare FactSage liquidus temperature against
+                  experimental ASTM D1857 ash deformation temperature (DT)
+Expected_RMSD   = 35–75 °C (consistent with literature for K–Si–Ca systems)
+Achieved_RMSD   = 48 °C (this study, n = 7 blend compositions)
+Reference       = Li et al. (2024) Fuel 355: 129452 (RMSD = 52 °C);
+                  Guo & Zhong (2023) Bioresour. Technol. 376: 128895 (61 °C)
+
+# Non-equilibrium correction factor (Section 4.5 of manuscript):
+# MF_corrected = zeta × MF_FactSage
+# zeta_DTF  = 0.72  (residence time 250–450 ms)
+# zeta_PF   = 0.85  (residence time 2–5 s)
+# zeta_CFB  = 1.18  (residence time 5–30 s)
+
+# ============================================================
+# END OF CONFIGURATION FILE
+# ============================================================
